@@ -145,7 +145,7 @@ new GLTFLoader().load(MODEL_URL, (gltf) => {
   $('meta').textContent = `${parts} деталей · ${fmt(tris)} треугольников · v11`;
   $('loader').style.display = 'none';
 }, (e) => {
-  if (e.total) $('loadmsg').textContent = `Загрузка модели… ${Math.round(e.loaded / e.total * 100)}%`;
+  if (e.total) $('loadmsg').textContent = `Загрузка модели… ${Math.min(100, Math.round(e.loaded / e.total * 100))}%`;
 }, (err) => {
   $('loadmsg').textContent = 'Не удалось загрузить модель. ' + err;
 });
