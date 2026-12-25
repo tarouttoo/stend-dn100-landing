@@ -240,11 +240,12 @@ def build_glb(parts, lin, ang):
             meshes.append({"name": p["name"], "primitives": prims})
             nodes.append({"name": p["name"], "mesh": len(meshes) - 1})
 
+    # корень — узел 0; части — узлы 1..N (children с 1, иначе корень зациклит сам себя)
     root = {
         "name": "stend",
         "rotation": [-0.7071067811865476, 0.0, 0.0, 0.7071067811865476],  # Z-up -> Y-up
         "scale": [0.001, 0.001, 0.001],  # мм -> м
-        "children": list(range(len(nodes))),
+        "children": list(range(1, len(nodes) + 1)),
     }
 
     gltf = {
@@ -258,6 +259,7 @@ def build_glb(parts, lin, ang):
         "bufferViews": views,
         "buffers": [{"byteLength": len(binbuf)}],
     }
+    check_graph(gltf, len(nodes))
     js = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode()
     while len(js) % 4:
         js += b" "
@@ -268,6 +270,23 @@ def build_glb(parts, lin, ang):
     return struct.pack("<4sII", b"glTF", 2, total) + \
         struct.pack("<II", len(js), 0x4E4F534A) + js + \
         struct.pack("<II", len(binb), 0x004E4942) + binb, tri_total
+
+
+def check_graph(gltf, n_parts):
+    """Регрессионный тест графа: ацикличность от корня и покрытие всех частей.
+    Цикл в графе узлов убивает GLTFLoader переполнением стека — ловим тут."""
+    seen, stack = set(), [0]
+    while stack:
+        i = stack.pop()
+        if i in seen:
+            raise RuntimeError("цикл в графе узлов GLB (узел %d)" % i)
+        seen.add(i)
+        stack.extend(gltf["nodes"][i].get("children", []))
+    missing = set(range(1, n_parts + 1)) - seen
+    if missing:
+        raise RuntimeError("узлы-сироты вне сцены: %s" % sorted(missing)[:5])
+    if len(seen) != n_parts + 1:
+        raise RuntimeError("узлов в сцене %d, ожидалось %d" % (len(seen), n_parts + 1))
 
 
 def main():

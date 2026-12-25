@@ -132,15 +132,17 @@ new GLTFLoader().load(MODEL_URL, (gltf) => {
   controls.update();
   home = { pos: camera.position.clone(), target: c.clone() };
 
-  let meshes = 0, tris = 0;
+  let tris = 0;
   model.traverse(o => {
     if (!o.isMesh) return;
-    meshes++;
     const g = o.geometry;
     tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
     (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => wireMats.add(m));
   });
-  $('meta').textContent = `${meshes} деталей · ${fmt(tris)} треугольников · v11`;
+  // детали = узлы с мешем в исходном glTF-JSON (не примитивы: у детали может
+  // быть несколько примитивов по цветам тел)
+  const parts = (gltf.parser.json.nodes || []).filter(n => 'mesh' in n).length;
+  $('meta').textContent = `${parts} деталей · ${fmt(tris)} треугольников · v11`;
   $('loader').style.display = 'none';
 }, (e) => {
   if (e.total) $('loadmsg').textContent = `Загрузка модели… ${Math.round(e.loaded / e.total * 100)}%`;
