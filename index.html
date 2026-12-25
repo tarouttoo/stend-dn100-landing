@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стенд DN100-100 (вертикальный) — 3D-модель</title>
+<meta name="description" content="Интерактивная 3D-модель стенда DN100-100 (вертикальный, v11): вращение, зум, каркас.">
+<style>
+:root{
+  --bg:#0e1116; --panel:rgba(17,21,28,.88); --line:#232a36;
+  --txt:#dde3ec; --dim:#8a93a4; --acc:#7fb1ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+  font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+#app,#app canvas{position:fixed;inset:0}
+header{position:fixed;top:16px;left:20px;z-index:5;user-select:none;max-width:min(70vw,640px)}
+h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.2px}
+h1 .sep{color:var(--dim);font-weight:400}
+#meta{margin-top:4px;font-size:12.5px;color:var(--dim)}
+#panel{position:fixed;top:16px;right:20px;z-index:5;display:flex;flex-direction:column;gap:9px;
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+  backdrop-filter:blur(6px)}
+#panel label{display:flex;gap:9px;align-items:center;cursor:pointer;white-space:nowrap}
+#panel input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px;margin:0}
+#panel button{appearance:none;border:1px solid var(--line);background:transparent;color:var(--txt);
+  border-radius:7px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+#panel button:hover{border-color:var(--acc);color:var(--acc)}
+#hint{position:fixed;bottom:14px;left:20px;z-index:5;font-size:11.5px;color:var(--dim);user-select:none}
+footer{position:fixed;bottom:14px;right:20px;z-index:5;font-size:11.5px;color:var(--dim);user-select:none}
+#loader{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;gap:14px;
+  align-items:center;justify-content:center;background:var(--bg)}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);
+  animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:560px){#hint{display:none}#panel{padding:9px 11px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<header>
+  <h1>Стенд DN100-100 <span class="sep">·</span> вертикальный</h1>
+  <div id="meta">загрузка модели…</div>
+</header>
+
+<div id="panel">
+  <label><input type="checkbox" id="autorot" checked> Автоповорот</label>
+  <label><input type="checkbox" id="wire"> Каркас</label>
+  <button id="reset" type="button">Сброс камеры</button>
+</div>
+
+<div id="hint">вращение — левая кнопка / палец · зум — колесо · панорама — правая кнопка</div>
+<footer>stand_model · v11</footer>
+
+<div id="loader"><div class="spin"></div><div id="loadmsg">Загрузка модели…</div></div>
+<noscript><div style="position:fixed;inset:0;background:#0e1116;color:#dde3ec;display:flex;align-items:center;justify-content:center;z-index:20">Для просмотра нужен включённый JavaScript.</div></noscript>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const MODEL_URL = './model/stend_dn100_v11.glb';
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('ru-RU');
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (e) {
+  $('loadmsg').textContent = 'WebGL недоступен в этом браузере.';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+$('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e1116);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.0;
+
+scene.add(new THREE.HemisphereLight(0xcfd8e8, 0x1a1e26, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 2.4);
+key.position.set(3, 5, 2);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0x9fb4d8, 0.6);
+fill.position.set(-3, 2, -2);
+scene.add(fill);
+
+const wireMats = new Set();
+let home = null;
+
+new GLTFLoader().load(MODEL_URL, (gltf) => {
+  const model = gltf.scene;
+  scene.add(model);
+
+  const box = new THREE.Box3().setFromObject(model);
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  const c = sphere.center, r = sphere.radius;
+
+  const grid = new THREE.GridHelper(r * 4, 40, 0x2a3140, 0x171c26);
+  grid.position.y = box.min.y - 0.002;
+  scene.add(grid);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(r * 0.72, 48),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = box.min.y - 0.001;
+  scene.add(shadow);
+
+  camera.near = r / 100;
+  camera.far = r * 20;
+  camera.updateProjectionMatrix();
+  const dir = new THREE.Vector3(0.85, 0.55, 1.0).normalize();
+  camera.position.copy(c).addScaledVector(dir, r / Math.sin((camera.fov * Math.PI / 180) / 2) * 1.05);
+  controls.target.copy(c);
+  controls.minDistance = r * 0.4;
+  controls.maxDistance = r * 6;
+  controls.update();
+  home = { pos: camera.position.clone(), target: c.clone() };
+
+  let meshes = 0, tris = 0;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    meshes++;
+    const g = o.geometry;
+    tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => wireMats.add(m));
+  });
+  $('meta').textContent = `${meshes} деталей · ${fmt(tris)} треугольников · v11`;
+  $('loader').style.display = 'none';
+}, (e) => {
+  if (e.total) $('loadmsg').textContent = `Загрузка модели… ${Math.round(e.loaded / e.total * 100)}%`;
+}, (err) => {
+  $('loadmsg').textContent = 'Не удалось загрузить модель. ' + err;
+});
+
+$('autorot').addEventListener('change', e => { controls.autoRotate = e.target.checked; });
+$('wire').addEventListener('change', e => { wireMats.forEach(m => { m.wireframe = e.target.checked; }); });
+$('reset').addEventListener('click', () => {
+  if (!home) return;
+  camera.position.copy(home.pos);
+  controls.target.copy(home.target);
+  controls.update();
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
